@@ -20,6 +20,8 @@ jobs:
     env:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+      TURN_API_TOKEN: ${{ secrets.TURN_API_TOKEN }}
     steps:
       - name: Get files
         uses: actions/checkout@v4
@@ -132,6 +134,17 @@ jobs:
           URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -n 1)
           echo "SERVER_URL=$URL" >> "$GITHUB_ENV"
           echo "Server: $URL"
+
+          # ---- optional: a TURN relay so voice calls connect on every network (add the two secrets TURN_KEY_ID and TURN_API_TOKEN) ----
+          if [ -n "${TURN_KEY_ID:-}" ] && [ -n "${TURN_API_TOKEN:-}" ]; then
+            set +e
+            printf '%s' "$TURN_KEY_ID" | npx --yes wrangler@3 secret put TURN_KEY_ID > turn.log 2>&1
+            printf '%s' "$TURN_API_TOKEN" | npx --yes wrangler@3 secret put TURN_API_TOKEN >> turn.log 2>&1
+            if [ "$(grep -ci 'success' turn.log)" -ge 2 ]; then echo "Calls: TURN relay is ON"; else echo "::warning title=TURN relay::The TURN settings could not be saved. Calls still work on most networks."; cat turn.log; fi
+            set -e
+          else
+            echo "Calls: no TURN relay set (STUN only)"
+          fi
 
       - name: Check the server
         if: env.CF_TOKEN != ''
