@@ -190,7 +190,14 @@ jobs:
         run: |
           set -o pipefail
           cd "$ROOT"
-          gradle assembleRelease --no-daemon --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          if ! gradle assembleRelease --no-daemon --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"; then
+            # the reason is printed at the very end of this step, so it is the first thing you see
+            echo ""
+            echo "################ THE ERROR IS HERE ################"
+            grep -n -B1 -A6 "error:" "$GITHUB_WORKSPACE/build.log" | head -n 70 || true
+            grep -n -A10 "What went wrong" "$GITHUB_WORKSPACE/build.log" | head -n 30 || true
+            exit 1
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Calculator.apk"
           ls -la "$GITHUB_WORKSPACE/Calculator.apk"
 
